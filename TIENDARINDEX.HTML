@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>R-GUTZ | ERP Taller & Facturación</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --border: #243044;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #00e599;
+      --accent-dark: #00b87a;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 70px; }
+
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(11, 15, 23, 0.95); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand { font-size: 1.2rem; font-weight: 800; color: var(--accent); }
+    .brand span { display: block; font-size: 0.75rem; color: var(--muted); font-weight: 500; }
+
+    .container { max-width: 960px; margin: 0 auto; padding: 16px; }
+
+    /* Login */
+    #loginBox {
+      max-width: 360px; margin: 60px auto; background: var(--card);
+      border: 1px solid var(--border); border-radius: 16px; padding: 24px; text-align: center;
+    }
+    #loginBox input {
+      width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 12px; border-radius: 10px; font-size: 1.2rem; text-align: center;
+      letter-spacing: 0.25em; margin: 14px 0;
+    }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; }
+    .tab {
+      background: var(--card); color: var(--muted); border: 1px solid var(--border);
+      padding: 10px 16px; border-radius: 999px; font-weight: 700; font-size: 0.85rem; cursor: pointer; white-space: nowrap;
+    }
+    .tab.active { background: var(--accent); color: #04130d; border-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* KPIs */
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .kpi small { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; font-weight: 700; }
+    .kpi strong { display: block; font-size: 1.35rem; margin-top: 4px; color: var(--accent); }
+
+    /* Tarjetas de Pedido */
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 15px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+    .badge {
+      padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;
+      background: rgba(245, 158, 11, 0.15); color: var(--warn); border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+    .badge.done {
+      background: rgba(0, 229, 153, 0.15); color: var(--accent); border-color: rgba(0, 229, 153, 0.3);
+    }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+    button, .btn-link {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 13px; border-radius: 9px; font-size: 0.82rem; font-weight: 700;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    }
+    button.primary { background: var(--accent); color: #04130d; border-color: var(--accent); }
+    button.primary:hover { background: var(--accent-dark); }
+    button.wa { background: #25d366; color: #052e16; border-color: #25d366; }
+
+    /* Formulario Cotizador / Factura */
+    .form-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;
+    }
+    .form-box label { display: flex; flex-direction: column; gap: 5px; font-size: 0.78rem; color: var(--muted); font-weight: 700; }
+    .form-box input, .form-box select, .form-box textarea {
+      background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 10px; border-radius: 8px; font-size: 0.9rem;
+    }
+    .full { grid-column: 1 / -1; }
+
+    /* Impresión PDF limpia */
+    #printArea { display: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #printArea, #printArea * { visibility: visible; }
+      #printArea {
+        display: block !important; position: fixed; inset: 0;
+        background: #ffffff; color: #0f172a; padding: 28px;
+      }
+      .p-table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+      .p-table th, .p-table td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; font-size: 13px; }
+      .p-table th { background: #f1f5f9; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    R-GUTZ ERP
+    <span>Gestión de Taller, Cotizaciones y DTE</span>
+  </div>
+  <button class="primary" id="btnRefresh" style="display:none;" onclick="cargarPedidos()">↻ Actualizar</button>
+</header>
+
+<!-- ACCESO CON PIN -->
+<div id="loginBox">
+  <h2 style="font-size:1.15rem;">Panel Privado R-GUTZ</h2>
+  <p style="color:var(--muted); font-size:0.84rem; margin-top:6px;">Ingresá tu PIN para conectar con Google Sheets</p>
+  <input type="password" id="pinInput" placeholder="••••" maxlength="8" />
+  <button class="primary" style="width:100%; justify-content:center; padding:12px;" onclick="entrarERP()">Ingresar</button>
+</div>
+
+<!-- CONTENIDO ERP -->
+<div class="container" id="erpMain" style="display:none;">
+  <div class="tabs">
+    <button class="tab active" onclick="verTab('pedidos', this)">Pedidos y Producción</button>
+    <button class="tab" onclick="verTab('nuevo', this)">+ Nueva Cotización / Factura</button>
+  </div>
+
+  <!-- TAB 1: LISTA DE PEDIDOS -->
+  <div id="panel-pedidos" class="panel active">
+    <div class="kpis">
+      <div class="kpi"><small>Total Pedidos</small><strong id="kpiTotal">0</strong></div>
+      <div class="kpi"><small>En Proceso</small><strong id="kpiProceso">0</strong></div>
+      <div class="kpi"><small>Entregados</small><strong id="kpiEntregados">0</strong></div>
+      <div class="kpi"><small>Facturación</small><strong id="kpiDinero">$0.00</strong></div>
+    </div>
+    <div id="listaPedidos"><p style="color:var(--muted);">Cargando pedidos desde Google Sheets...</p></div>
+  </div>
+
+  <!-- TAB 2: COTIZADOR Y FACTURA -->
+  <div id="panel-nuevo" class="panel">
+    <div class="form-box">
+      <label>
+        Tipo de Documento
+        <select id="docTipo">
+          <option value="COTIZACIÓN FORMAL">Cotización Formal</option>
+          <option value="FACTURA CONSUMIDOR FINAL">Factura Consumidor Final</option>
+          <option value="COMPROBANTE DE CRÉDITO FISCAL">Crédito Fiscal (CCF)</option>
+        </select>
+      </label>
+      <label>
+        Cliente / Razón Social *
+        <input type="text" id="docCliente" placeholder="Nombre del cliente o empresa" />
+      </label>
+      <label>
+        WhatsApp (sin guiones)
+        <input type="tel" id="docTel" placeholder="70000000" />
+      </label>
+      <label>
+        DUI / NIT (Para Factura/CCF)
+        <input type="text" id="docNit" placeholder="00000000-0" />
+      </label>
+      <label>
+        NRC y Giro (Solo CCF)
+        <input type="text" id="docNrc" placeholder="NRC: 12345-6 | Giro: Comercio" />
+      </label>
+      <label>
+        Correo Electrónico (Envío DTE)
+        <input type="email" id="docCorreo" placeholder="cliente@correo.com" />
+      </label>
+      <label class="full">
+        Prendas (Formato: Cantidad | Descripción | Precio Unitario)
+        <textarea id="docItems" rows="4" placeholder="12 | Boxer Sublimado Personalizado Talla M | 8.50&#10;6 | Jockstrap Deportivo Negro Talla L | 9.00"></textarea>
+      </label>
+      <label class="full">
+        Notas / Condiciones
+        <input type="text" id="docNotas" value="Anticipo del 50% para iniciar corte y confección. Entrega coordinada por WhatsApp." />
+      </label>
+      <div class="full" style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="primary" onclick="registrarEImprimir()">Guardar en Sheets + Crear Carpeta Drive + Imprimir PDF</button>
+        <button class="wa" onclick="enviarCotizacionWA()">Enviar Cotización por WhatsApp</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PLANTILLA OCULTA DE IMPRESIÓN -->
+<div id="printArea"></div>
+
+<script>
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwWjePa3e3FJwKQOqutCA_9jbGXN42b6O6JYMfOUWnQ21KizHMRS0IKTCpIvhn4bkNv/exec";
+  // Orden estricto de avance para no saltarse pasos de taller
+  const PASOS = [
+    "PENDIENTE DE COTIZACION",
+    "COTIZACION ENVIADA",
+    "CONFIRMADO / EN CORTE",
+    "EN CONFECCION",
+    "LISTO PARA ENTREGA",
+    "PEDIDO ENTREGADO"
+  ];
+
+  function entrarERP() {
+    const pin = document.getElementById("pinInput").value.trim();
+    if (!pin) return alert("Ingresá tu PIN.");
+    PIN_ACTUAL = pin;
+    document.getElementById("loginBox").style.display = "none";
+    document.getElementById("erpMain").style.display = "block";
+    document.getElementById("btnRefresh").style.display = "inline-flex";
+    cargarPedidos();
+  }
+
+  function verTab(id, btn) {
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    document.getElementById("panel-" + id).classList.add("active");
+    btn.classList.add("active");
+  }
+
+  async function cargarPedidos() {
+    const cont = document.getElementById("listaPedidos");
+    cont.innerHTML = `<p style="color:var(--muted);">Sincronizando con Google Sheets...</p>`;
+
+    try {
+      const res = await fetch(`${SCRIPT_URL}?accion=listarPedidos&pin=${encodeURIComponent(PIN_ACTUAL)}`);
+      const data = await res.json();
+
+      if (!data.ok) {
+        alert(data.error || "PIN incorrecto");
+        location.reload();
+        return;
+      }
+
+      PEDIDOS_CACHE = data.pedidos || [];
+      renderPedidos();
+    } catch (err) {
+      console.error(err);
+      cont.innerHTML = `<p style="color:var(--danger);">Error de conexión. Verificá que hayas publicado la nueva versión del Apps Script.</p>`;
+    }
+  }
+
+  function siguientePaso(estadoActual) {
+    const upper = String(estadoActual || "").toUpperCase().trim();
+    const idx = PASOS.indexOf(upper);
+    // Si viene desde la tienda web con el método de pago como estado, el siguiente paso es confirmar corte
+    if (idx === -1) return "CONFIRMADO / EN CORTE";
+    if (idx < PASOS.length - 1) return PASOS[idx + 1];
+    return null;
+  }
+
+  function renderPedidos() {
+    const cont = document.getElementById("listaPedidos");
+    let proceso = 0, entregados = 0, suma = 0;
+
+    PEDIDOS_CACHE.forEach(p => {
+      suma += Number(p.total || 0);
+      if (String(p.estado).toUpperCase() === "PEDIDO ENTREGADO") entregados++;
+      else proceso++;
+    });
+
+    document.getElementById("kpiTotal").textContent = PEDIDOS_CACHE.length;
+    document.getElementById("kpiProceso").textContent = proceso;
+    document.getElementById("kpiEntregados").textContent = entregados;
+    document.getElementById("kpiDinero").textContent = "$" + suma.toFixed(2);
+
+    if (!PEDIDOS_CACHE.length) {
+      cont.innerHTML = `<p style="color:var(--muted);">No hay pedidos registrados todavía.</p>`;
+      return;
+    }
+
+    cont.innerHTML = PEDIDOS_CACHE.map((p, idx) => {
+      const next = siguientePaso(p.estado);
+      const esEntregado = String(p.estado).toUpperCase() === "PEDIDO ENTREGADO";
+      const telLimpio = String(p.telefono || "").replace(/\D/g, "");
+      const waNum = telLimpio.startsWith("503") ? telLimpio : "503" + telLimpio;
+
+      return `
+        <div class="card">
+          <div class="card-top">
+            <div>
+              <strong>${p.cliente}</strong> <small style="color:var(--muted);">(${p.fecha})</small>
+              <p style="font-size:0.85rem; color:var(--muted); margin-top:4px;">${p.producto}</p>
+            </div>
+            <div style="text-align:right;">
+              <span class="badge ${esEntregado ? "done" : ""}">${p.estado}</span>
+              <div style="font-weight:800; font-size:1.05rem; margin-top:6px;">$${Number(p.total).toFixed(2)}</div>
+            </div>
+          </div>
+
+          <div class="actions">
+            ${next ? `<button class="primary" onclick="cambiarEstado(${p.fila}, '${next}')">Pasar a: ${next} →</button>` : `<span style="color:var(--accent); font-size:0.8rem; font-weight:700;">✓ Completado</span>`}
+            <button onclick="imprimirDesdeFila(${idx})">Imprimir Comprobante</button>
+            ${p.folderUrl ? `<a class="btn-link" href="${p.folderUrl}" target="_blank">📁 Carpeta Drive</a>` : ""}
+            ${telLimpio ? `<a class="btn-link wa" href="https://wa.me/${waNum}?text=${encodeURIComponent("Hola " + p.cliente + ", te saludamos de R-GUTZ. Tu pedido (" + p.producto + ") está en estado: " + p.estado + ".")}" target="_blank">WhatsApp</a>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function cambiarEstado(fila, nuevoEstado) {
+    if (!confirm(`¿Confirmás avanzar este pedido a "${nuevoEstado}"?`)) return;
+
+    try {
+      await fetch(SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          accion: "actualizarEstado",
+          pin: PIN_ACTUAL,
+          fila: fila,
+          nuevoEstado: nuevoEstado
+        })
+      });
+      await cargarPedidos();
+    } catch (e) {
+      alert("No se pudo actualizar el estado.");
+    }
+  }
+
+  function parsearLineas(texto) {
+    let total = 0;
+    const items = texto.split("\n").map(l => l.trim()).filter(Boolean).map(linea => {
+      const [c, d, pr] = linea.split("|").map(x => x.trim());
+      const cant = Number(c) || 1;
+      const desc = d || "Prenda R-GUTZ";
+      const precio = Number(pr) || 0;
+      const sub = cant * precio;
+      total += sub;
+      return { cant, desc, precio, sub };
+    });
+    return { items, total };
+  }
+
+  async function registrarEImprimir() {
+    const tipo = document.getElementById("docTipo").value;
+    const cliente = document.getElementById("docCliente").value.trim();
+    if (!cliente) return alert("Escribí el nombre del cliente o razón social.");
+
+    const tel = document.getElementById("docTel").value.trim();
+    const nit = document.getElementById("docNit").value.trim();
+    const nrc = document.getElementById("docNrc").value.trim();
+    const correo = document.getElementById("docCorreo").value.trim();
+    const notas = document.getElementById("docNotas").value.trim();
+    const { items, total } = parsearLineas(document.getElementById("docItems").value);
+
+    const resumenProducto = items.map(i => `${i.cant}x ${i.desc}`).join(", ");
+    const datosFiscales = [
+      tipo,
+      nit ? `DUI/NIT: ${nit}` : "",
+      nrc ? `NRC: ${nrc}` : "",
+      correo ? `Correo: ${correo}` : ""
+    ].filter(Boolean).join(" - ");
+
+    const estadoInicial = tipo.includes("COTIZACIÓN") ? "COTIZACION ENVIADA" : "CONFIRMADO / EN CORTE";
+
+    // Guardar en Google Sheets y crear carpeta Drive automáticamente
+    fetch(SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        fecha: new Date().toLocaleDateString("es-SV"),
+        cliente: cliente,
+        telefono: tel,
+        producto: resumenProducto,
+        total: total.toFixed(2),
+        estado: estadoInicial,
+        fiscal: datosFiscales
+      })
+    }).then(() => cargarPedidos()).catch(console.error);
+
+    // Generar PDF imprimible
+    const filasHTML = items.map(i => `
+      <tr>
+        <td>${i.cant}</td>
+        <td>${i.desc}</td>
+        <td>$${i.precio.toFixed(2)}</td>
+        <td>$${i.sub.toFixed(2)}</td>
+      </tr>
+    `).join("");
+
+    document.getElementById("printArea").innerHTML = `
+      <div style="display:flex; justify-content:space-between; border-bottom:2px solid #0f172a; padding-bottom:12px;">
+        <div>
+          <h2 style="margin:0;">R-GUTZ — Diseño & Confección</h2>
+          <p style="font-size:12px; margin-top:4px;">Ayutuxtepeque, San Salvador, El Salvador | WhatsApp: 6858-3083</p>
+          <p style="font-size:12px;">Emisor Autorizado DTE — Ministerio de Hacienda</p>
+        </div>
+        <div style="text-align:right;">
+          <strong>${tipo}</strong>
+          <p style="font-size:12px; margin-top:4px;">Fecha: ${new Date().toLocaleDateString("es-SV")}</p>
+        </div>
+      </div>
+
+      <div style="margin:14px 0; font-size:13px;">
+        <p><strong>Cliente / Razón Social:</strong> ${cliente}</p>
+        ${tel ? `<p><strong>Teléfono:</strong> ${tel}</p>` : ""}
+        ${nit ? `<p><strong>DUI / NIT:</strong> ${nit}</p>` : ""}
+        ${nrc ? `<p><strong>NRC / Giro:</strong> ${nrc}</p>` : ""}
+        ${correo ? `<p><strong>Correo DTE:</strong> ${correo}</p>` : ""}
+      </div>
+
+      <table class="p-table">
+        <thead><tr><th>Cant.</th><th>Descripción</th><th>P. Unitario</th><th>Subtotal</th></tr></thead>
+        <tbody>${filasHTML}</tbody>
+      </table>
+
+      <div style="text-align:right; font-size:16px; font-weight:800; margin-top:10px;">
+        TOTAL A PAGAR: $${total.toFixed(2)} USD
+      </div>
+
+      <p style="margin-top:16px; font-size:12px;"><strong>Notas:</strong> ${notas}</p>
+
+      <div style="margin-top:36px; border-top:1px solid #64748b; width:250px; padding-top:6px; font-size:11px;">
+        <strong>Firma Electrónica / Autorizada R-GUTZ</strong><br>
+        René Alfonso Cruz Gutiérrez
+      </div>
+    `;
+
+    window.print();
+  }
+
+  function imprimirDesdeFila(idx) {
+    const p = PEDIDOS_CACHE[idx];
+    if (!p) return;
+    document.getElementById("printArea").innerHTML = `
+      <div style="border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px;">
+        <h2>R-GUTZ — Comprobante de Orden</h2>
+        <p style="font-size:12px;">Fecha: ${p.fecha} | WhatsApp: 6858-3083</p>
+      </div>
+      <p><strong>Cliente:</strong> ${p.cliente}</p>
+      <p><strong>Teléfono:</strong> ${p.telefono || "N/A"}</p>
+      <p><strong>Estado:</strong> ${p.estado}</p>
+      <p style="margin:12px 0;"><strong>Detalle del Pedido:</strong><br>${p.producto}</p>
+      <h3>Total: $${Number(p.total).toFixed(2)} USD</h3>
+      <div style="margin-top:36px; border-top:1px solid #64748b; width:250px; padding-top:6px; font-size:11px;">
+        <strong>Firma Autorizada R-GUTZ</strong><br>René Alfonso Cruz Gutiérrez
+      </div>
+    `;
+    window.print();
+  }
+
+  function enviarCotizacionWA() {
+    const cliente = document.getElementById("docCliente").value.trim() || "Cliente";
+    const tel = document.getElementById("docTel").value.trim().replace(/\D/g, "");
+    const { items, total } = parsearLineas(document.getElementById("docItems").value);
+    const lista = items.map(i => `• ${i.cant}x ${i.desc}: $${i.sub.toFixed(2)}`).join("\n");
+    const waNum = tel.startsWith("503") ? tel : "503" + tel;
+    const msg = `Hola *${cliente}*, te compartimos tu cotización de *R-GUTZ*:\n\n${lista}\n\n*Total: $${total.toFixed(2)} USD*\n\nQuedamos atentos para iniciar producción.`;
+    window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, "_blank");
+  }
+</script>
+</body>
+</html>
